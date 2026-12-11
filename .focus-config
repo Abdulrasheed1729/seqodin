@@ -36,6 +36,12 @@ run_command:            odin run .
 run_working_dir:        .
 key_binding:            Ctrl-Shift-B
 
+[Debug]
+build_command:          odin build . -debug
+build_working_dir:      .
+run_command:            raddbg seqodin
+key_binding:            F5
+
 # [Release]
 # build_command:          jai first.jai - release
 # key_binding:            F9

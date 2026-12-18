@@ -1,8 +1,10 @@
 package fasta
 
 import "core:bytes"
+import "core:c"
 import "core:io"
 import "core:bufio"
+import "vendor:zlib"
 
 
 @(private="package")
@@ -29,4 +31,24 @@ read_line :: proc(r: ^Fasta_Reader) -> (line: []byte, err: io.Error) {
 		r.line_count += 1
 	}
 	return bytes.trim_space(line), err
+}
+
+@(private="package")
+_gz_stream_proc :: proc(data: rawptr, mode: io.Stream_Mode, p: []byte, offset: i64, whence: io.Seek_From) -> (n: i64, err: io.Error) {
+	gz := (^Gz_Stream)(data)
+	#partial switch mode {
+	case .Read:
+		if len(p) == 0 { return 0, nil }
+		got := zlib.gzread(gz.file, raw_data(p), c.uint(len(p)))
+		if got < 0  { return 0, .Unknown }
+		if got == 0 { return 0, .EOF }
+		return i64(got), nil
+	case .Close:
+		zlib.gzclose(gz.file)
+		gz.file = nil
+		return 0, nil
+	case .Query:
+		return io.query_utility({.Read, .Close, .Query})
+	}
+	return 0, .Empty
 }

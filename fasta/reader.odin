@@ -6,7 +6,8 @@ import "core:strings"
 import "core:bytes"
 import "core:mem"
 import "core:slice"
-
+import "core:compress/gzip"
+import "vendor:zlib"
 
 /////////////////////////////  NOTE //////////////////////////////////
 /*
@@ -29,6 +30,10 @@ import "core:slice"
 
 //////////////////////////// STRUCTS ////////////////////////////////
 
+Gz_Stream :: struct {
+	file: zlib.gzFile,
+}
+
 // Data structure representing a single genome sequence input in a FASTA file.
 Fasta_Record :: struct {
     header:     []byte,
@@ -47,6 +52,8 @@ Fasta_Reader :: struct {
     reuse_buffer:           bool,
 
     sr:                     strings.Reader,
+
+    gz:              		Gz_Stream,
 
     // Set and used by the iterator. Query using `iterator_last_error`
 	last_iterator_error: Error,
@@ -102,12 +109,33 @@ reader_init_with_string :: proc(reader: ^Fasta_Reader, s: string, buffer_allocat
 	reader_init(reader, r, buffer_allocator)
 }
 
+reader_init_with_gz_file :: proc(reader: ^Fasta_Reader, file: zlib.gzFile, buffer_allocator := context.allocator) {
+	reader.gz = {file}
+	stream := io.Stream{procedure = _gz_stream_proc, data = &reader.gz}
+	r, _ := io.to_reader(stream)
+	reader_init(reader, r, buffer_allocator)
+}
+
+// opens `path` (gzip-compressed or plain FASTA) and owns the file handle.
+@(require_results)
+reader_init_with_gz :: proc(reader: ^Fasta_Reader, path: string, buffer_allocator := context.allocator) -> (ok: bool) {
+	cpath := strings.clone_to_cstring(path, context.temp_allocator)
+	file := zlib.gzopen64(cpath, "rb")
+	if file == nil { return false }
+	zlib.gzbuffer(file, 128 * 1024)
+	reader_init_with_gz_file(reader, file, buffer_allocator = buffer_allocator)
+	return true
+}
+
 // destroys a Fasta_Reader
 reader_destroy :: proc(r: ^Fasta_Reader) {
 	delete(r.raw_buffer)
 	delete(r.sequence_buffer)
 	delete(r.header_buffer)
 	bufio.reader_destroy(&r.r)
+	if r.gz.file != nil {
+		zlib.gzclose(r.gz.file)
+	}
     r^ = {}
 }
 

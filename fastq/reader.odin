@@ -29,7 +29,7 @@ import "core:strings"
 
     TODOs:
         - [ ] unit tests for both FASTA and FASTQ packages
-        - [ ] zipped file support?
+        - [x] zipped file support?
         - [ ] add better readme
         - [ ] add doc comments to all functions.  The code is self documenting?
 */

@@ -3,6 +3,8 @@ package fasta_example
 import "core:fmt"
 import "core:os"
 import "core:mem"
+import "core:compress/gzip"
+import "vendor:zlib"
 
 import fasta ".."
 
@@ -62,6 +64,27 @@ iterate_genome_from_stream :: proc(filename: string) {
 
 }
 
+iterate_genome_from_gz_stream :: proc(filename: string) {
+    r: fasta.Fasta_Reader
+    r.reuse_buffer = true // without this you have to call fasta_record_destroy(record)
+    defer fasta.reader_destroy(&r)
+
+	if !fasta.reader_init_with_gz(&r, filename) {
+		fmt.eprintfln("Unable to open file: %v.", filename)
+		return
+	}
+
+	for record in fasta.iterator_next(&r) {
+       // fmt.printfln("Header: %s", string(record.header))
+       // fmt.printfln("Sequence: %s", string(record.sequence))
+	}
+
+	if err := fasta.iterator_last_error(r); err != nil && !fasta.is_io_error(err, .EOF) {
+		fmt.eprintfln("CSV error: %v", err)
+	}
+
+}
+
 read_genome_from_string :: proc(filename: string) {
     r: fasta.Fasta_Reader
     r.reuse_buffer = true // without this you have to call fasta_record_destroy(record)
@@ -89,6 +112,8 @@ read_genome_from_string :: proc(filename: string) {
 
 DENGUE_FASTA_FILE :: "../../data/dengue_ref_sequences.fasta"
 MULTI_RECORD_FASTA_FILE :: "../../data/sample_multi_record.fa"
+MALARIA_COMPRESSED_FASTA_FILE :: "../../data/malaria_unmasked.fa.bgz"
+HUMAN_COMPRESSED_FASTA_FILE :: "../../data/human_hardmasked.fa.bgz"
 
 main :: proc() {
 
@@ -111,16 +136,22 @@ main :: proc() {
 	}
 
     // Dengue virus examples
-    {
-        iterate_genome_from_string(DENGUE_FASTA_FILE)
-        iterate_genome_from_stream(DENGUE_FASTA_FILE)
-        read_genome_from_string(DENGUE_FASTA_FILE)
-    }
+    // {
+    //     iterate_genome_from_string(DENGUE_FASTA_FILE)
+    //     iterate_genome_from_stream(DENGUE_FASTA_FILE)
+    //     read_genome_from_string(DENGUE_FASTA_FILE)
+    // }
+
+    // {
+    //     iterate_genome_from_string(MULTI_RECORD_FASTA_FILE)
+    //     iterate_genome_from_stream(MULTI_RECORD_FASTA_FILE)
+    //     read_genome_from_string(MULTI_RECORD_FASTA_FILE)
+    // }
 
     {
-        iterate_genome_from_string(MULTI_RECORD_FASTA_FILE)
-        iterate_genome_from_stream(MULTI_RECORD_FASTA_FILE)
-        read_genome_from_string(MULTI_RECORD_FASTA_FILE)
+        // iterate_genome_from_gz_stream(MALARIA_COMPRESSED_FASTA_FILE)
+        // HUMAN GENOME
+        iterate_genome_from_gz_stream(HUMAN_COMPRESSED_FASTA_FILE)
     }
 
 }
